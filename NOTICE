@@ -1,0 +1,9 @@
+WITS Python Academy
+Copyright 2026 Chris (zimbo910-dot) and contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes Pyodide (https://pyodide.org), in vendor/pyodide/,
+which is licensed under the Mozilla Public License 2.0 (see
+vendor/pyodide/LICENSE). Pyodide includes CPython, licensed under the
+Python Software Foundation License.

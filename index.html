@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WITS Python Academy</title>
+  <meta name="description" content="Learn Python step by step, offline, on your phone or PC. Built for WITS drilling data and telemetry.">
+  <meta name="theme-color" content="#0f5c8c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WITS Python">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Show lessons" aria-expanded="false" aria-controls="sidebar">☰</button>
+    <h1>WITS Python Academy</h1>
+    <span id="pyStatus" class="status status-loading" role="status">Starting Python…</span>
+  </header>
+
+  <div class="layout">
+    <nav id="sidebar" class="sidebar" aria-label="Lessons">
+      <div class="progress-summary">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <p id="progressText">0 of 0 done</p>
+      </div>
+      <ul id="lessonList" class="lesson-list"></ul>
+      <div class="sidebar-footer">
+        <button id="installBtn" class="btn btn-secondary" hidden>Install app</button>
+        <details class="install-help">
+          <summary>Use it offline / on your phone</summary>
+          <p><strong>iPhone:</strong> open this page in Safari, tap the Share button, then <em>Add to Home Screen</em>.</p>
+          <p><strong>Android:</strong> in Chrome, tap the ⋮ menu, then <em>Install app</em> or <em>Add to Home screen</em>.</p>
+          <p><strong>Windows:</strong> in Edge or Chrome, click the install icon in the address bar.</p>
+          <p id="offlineState" class="muted">Checking offline readiness…</p>
+        </details>
+        <details class="data-tools">
+          <summary>Your progress data</summary>
+          <p class="muted">Progress is saved only on this device. No account, nothing uploaded.</p>
+          <button id="exportBtn" class="btn btn-secondary">Save a backup</button>
+          <label class="btn btn-secondary file-btn">Restore backup<input id="importInput" type="file" accept="application/json,.json" hidden></label>
+          <button id="resetBtn" class="btn btn-danger">Start over</button>
+        </details>
+      </div>
+    </nav>
+
+    <main class="main">
+      <section class="lesson-intro">
+        <p id="lessonModule" class="eyebrow"></p>
+        <h2 id="lessonTitle">Loading…</h2>
+        <div id="lessonIntro" class="intro"></div>
+      </section>
+
+      <section class="editor-card">
+        <div class="editor-head">
+          <span>Your code</span>
+          <button id="resetCodeBtn" class="link-btn">Reset code</button>
+        </div>
+        <div class="editor-wrap">
+          <pre id="gutter" class="gutter" aria-hidden="true">1</pre>
+          <textarea id="editor" class="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python code editor"></textarea>
+        </div>
+        <details id="stdinBox" class="stdin-box">
+          <summary>Program input (for <code>input()</code>)</summary>
+          <textarea id="stdin" rows="3" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Each line is the answer to one input() call"></textarea>
+        </details>
+        <div class="actions">
+          <button id="runBtn" class="btn btn-primary" disabled>▶ Run</button>
+          <button id="checkBtn" class="btn btn-check" disabled>✓ Check</button>
+          <button id="hintBtn" class="btn btn-secondary">💡 Hint</button>
+          <button id="stopBtn" class="btn btn-danger" hidden>■ Stop</button>
+        </div>
+      </section>
+
+      <section id="feedback" class="feedback" hidden aria-live="polite"></section>
+      <section id="hints" class="hints" hidden></section>
+
+      <section class="output-card">
+        <div class="editor-head"><span>Output</span><button id="clearBtn" class="link-btn">Clear</button></div>
+        <pre id="output" class="output" aria-live="polite"></pre>
+      </section>
+
+      <nav class="pager">
+        <button id="prevBtn" class="btn btn-secondary">← Back</button>
+        <button id="nextBtn" class="btn btn-secondary">Next →</button>
+      </nav>
+    </main>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
