@@ -83,6 +83,7 @@ async function execute(withChecks) {
   const result = await runner.run(code, {
     stdin: els.stdin.value,
     checks: withChecks ? current.checks : null,
+    files: current.files || null,
   });
   const { run, checkResult } = result;
   if (!run.ok) showError(run);

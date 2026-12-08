@@ -3,7 +3,7 @@
 // Licensed under the Apache License, Version 2.0.
 //
 // Bump VERSION whenever any file below changes, so devices pick up the update.
-const VERSION = "2026-12-08.1";
+const VERSION = "2026-12-08.2";
 const CACHE = `wpa-${VERSION}`;
 
 const APP_FILES = [

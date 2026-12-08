@@ -69,7 +69,7 @@ export class PythonRunner {
     this.start();
   }
 
-  async run(code, { stdin = "", checks = null, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  async run(code, { stdin = "", checks = null, files = null, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
     await this.readyPromise;
     if (this.pending) throw new Error("Already running");
     const id = this.nextId++;
@@ -77,7 +77,7 @@ export class PythonRunner {
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.restart("timeout"), timeoutMs);
       this.pending = { id, resolve, timer };
-      this.worker.postMessage({ id, code, stdin, checks });
+      this.worker.postMessage({ id, code, stdin, checks, files });
     });
   }
 
