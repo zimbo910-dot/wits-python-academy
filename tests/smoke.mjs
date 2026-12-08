@@ -27,7 +27,8 @@ async function check() {
   await page.click("#checkBtn");
   await page.waitForSelector("#pyStatus.status-ready");
   await page.waitForSelector("#feedback:not([hidden])");
-  return page.getAttribute("#feedback", "class");
+  const cls = await page.getAttribute("#feedback", "class");
+  return cls + " :: " + (await page.textContent("#feedback")) + " :: " + (await page.textContent("#output"));
 }
 
 for (const mod of course.modules) {
@@ -35,9 +36,11 @@ for (const mod of course.modules) {
     await page.goto(url + "?exercise=" + ex.id);
     await page.waitForSelector("#pyStatus.status-ready", { timeout: 60000 });
     await setCode(ex.starter);
-    ok((await check()).includes("fail"), `${ex.id}: starter code does not pass`);
+    let r = await check();
+    ok(r.startsWith("feedback fail"), `${ex.id}: starter code does not pass`);
     await setCode(ex.solution);
-    ok((await check()).includes("pass"), `${ex.id}: solution passes`);
+    r = await check();
+    ok(r.startsWith("feedback pass"), `${ex.id}: solution passes` + (r.startsWith("feedback pass") ? "" : "  >> " + r));
   }
 }
 

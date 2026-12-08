@@ -156,3 +156,11 @@ code { background: rgba(127,127,127,.15); padding: 0 .25em; border-radius: 4px; 
 .hints ol { margin: 0; padding-left: 1.3rem; }
 
 .pager { display: flex; justify-content: space-between; }
+
+.why {
+  border-left: 4px solid var(--brand); background: rgba(15, 92, 140, .08);
+  padding: .6rem .8rem; border-radius: 0 8px 8px 0; margin: .75rem 0; font-size: .95rem;
+}
+.why ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.why li { margin: .3rem 0; }
+.why code { white-space: nowrap; font-weight: 600; }

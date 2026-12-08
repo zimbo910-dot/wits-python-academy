@@ -34,11 +34,29 @@ def _wpa_run(code, ns):
         return {"ok": False, "errorType": type(e).__name__, "line": line, "message": msg}
     return {"ok": True}
 
-def _wpa_check(check_code, output, ns):
+def _wpa_rerun(src, files=None):
+    """Run the learner's code again (e.g. with other numbers or another data file)
+    and return everything it printed, plus any error message."""
+    import io, contextlib
+    if files:
+        for name, content in files.items():
+            with open(name, "w") as fh:
+                fh.write(content)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        try:
+            exec(compile(src, "<your code>", "exec"), {})
+        except BaseException as e:
+            print(f"{type(e).__name__}: {e}")
+    return buf.getvalue()
+
+def _wpa_check(check_code, output, ns, code):
+    import re
     failures = []
     passed = 0
     for block in check_code:
-        env = {"output": output, "ns": ns, "lines": [l for l in output.splitlines()]}
+        env = {"output": output, "ns": ns, "lines": output.splitlines(),
+               "code": code, "rerun": _wpa_rerun, "re": re}
         try:
             exec(block, env)
             passed += 1
@@ -61,7 +79,7 @@ function toJs(proxy) {
 }
 
 self.onmessage = async (event) => {
-  const { id, code, stdin = "", checks = null } = event.data;
+  const { id, code, stdin = "", checks = null, files = null } = event.data;
   await ready;
   if (!pyodide) return;
 
@@ -81,6 +99,11 @@ self.onmessage = async (event) => {
     autoEOF: true,
   });
 
+  // Sample data files the exercise provides (e.g. a WITS record) go in the working folder.
+  if (files) {
+    for (const [name, content] of Object.entries(files)) pyodide.FS.writeFile(name, content);
+  }
+
   const ns = pyodide.globals.get("dict")();
   const started = performance.now();
   const run = toJs(pyodide.globals.get("_wpa_run")(code, ns));
@@ -88,7 +111,7 @@ self.onmessage = async (event) => {
   let checkResult = null;
   if (run.ok && checks && checks.length) {
     const pyChecks = pyodide.toPy(checks);
-    checkResult = toJs(pyodide.globals.get("_wpa_check")(pyChecks, output, ns));
+    checkResult = toJs(pyodide.globals.get("_wpa_check")(pyChecks, output, ns, code));
     pyChecks.destroy();
   }
   ns.destroy();
