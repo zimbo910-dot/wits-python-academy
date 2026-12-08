@@ -1,7 +1,7 @@
 {
   "name": "WITS Python Academy",
   "short_name": "WITS Python",
-  "description": "Learn Python step by step, offline. Built for WITS drilling data and telemetry.",
+  "description": "Learn Python step by step, offline. Built for water-industry WITS telemetry (DNP3), SCADA and RTUs.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

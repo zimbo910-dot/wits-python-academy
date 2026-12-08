@@ -3,6 +3,7 @@
 //
 // Exercise fields:
 //   id          stable id; progress is stored against it, so never rename one
+//               (some early ids still carry their first drilling-themed names)
 //   title       short name shown in the list
 //   concepts    tags the adaptive pacing (step 2) will use, e.g. ["print", "strings"]
 //   difficulty  1 (easiest) to 5
@@ -18,11 +19,10 @@
 //               `rerun(src, files=None)` (run code again, returns what it printed)
 //               and `re`. Use `assert` with a friendly message to say what is missing.
 //
-// WITS notes: the examples use WITS Level 0 (ASCII) records. A record starts with
-// a line "&&" and ends with "!!". Each line in between is a 4-digit item code
-// (2-digit record number + 2-digit item number) followed straight away by the value.
-// Record 01 is the general time-based drilling record; the items used here are
-// 0108 bit depth, 0110 hole depth, 0113 rate of penetration, 0114 hook load.
+// WITS here means the Water Industry Telemetry Standard (WITS-DNP3), used between
+// SCADA master stations and outstations (RTUs) such as the Brodersen RTU32M.
+// All site names, point lists, profiles and logs below are made-up practice data
+// in a simplified format. They are not official WITS, utility or vendor files.
 
 /** A "Why these symbols?" box. rows: [[symbol, explanation], ...] (HTML allowed). */
 function why(rows) {
@@ -30,8 +30,58 @@ function why(rows) {
   return `<div class="why"><strong>Why these symbols?</strong><ul>${items}</ul></div>`;
 }
 
-const SAMPLE_DEPTHS = "2500.5\n2501.0\n2501.8\n2502.6\n";
-const SAMPLE_WITS = "&&\n01082500.5\n01102510.0\n011325.3\n0114182.4\n!!\n";
+/** Shows a practice file's contents safely inside the intro. */
+function showFile(text) {
+  return `<pre>${text.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>`;
+}
+
+const PRACTICE_NOTE = `<p class="muted">This is made-up practice data in a simplified layout, not an official WITS, utility or vendor file.</p>`;
+
+const SAMPLE_LEVELS = "2.35\n2.41\n2.62\n2.48\n";
+
+const SAMPLE_POINTS = `type,index,name,units
+AI,0,Wet well level,m
+AI,1,Outlet flow,l/s
+AI,2,Battery voltage,V
+BI,0,Pump 1 running,
+BI,1,Pump 2 running,
+BI,2,Mains fail,
+BO,0,Pump 1 start,
+CTR,0,Pump 1 starts,
+`;
+
+const SAMPLE_PROFILE = `<?xml version="1.0"?>
+<deviceProfile>
+  <device name="Practice RTU" firmware="2.4.1"/>
+  <analogInputs>
+    <point index="0" name="Wet well level" units="m"/>
+    <point index="1" name="Outlet flow" units="l/s"/>
+  </analogInputs>
+  <binaryInputs>
+    <point index="0" name="Pump 1 running"/>
+  </binaryInputs>
+</deviceProfile>
+`;
+
+const OTHER_PROFILE = `<?xml version="1.0"?>
+<deviceProfile>
+  <device name="Other RTU" firmware="3.0.0"/>
+  <analogInputs>
+    <point index="0" name="Reservoir level" units="m"/>
+    <point index="1" name="Chlorine" units="mg/l"/>
+    <point index="2" name="Inlet flow" units="l/s"/>
+  </analogInputs>
+</deviceProfile>
+`;
+
+const SAMPLE_EVENTS = `time,point,value,flag
+2026-12-01 06:00:00,AI0,2.35,ONLINE
+2026-12-01 06:05:00,AI1,43.2,ONLINE
+2026-12-01 06:10:00,AI1,0.0,COMM_LOST
+2026-12-01 06:15:00,BI2,1,ONLINE
+2026-12-01 06:20:00,BI0,0,COMM_LOST
+2026-12-01 06:25:00,AI1,42.8,ONLINE
+`;
 
 export const course = {
   id: "wits-python-academy",
@@ -44,7 +94,7 @@ export const course = {
       exercises: [
         {
           id: "m01-e01-hello-rig",
-          title: "Say hello to the rig",
+          title: "Say hello to the outstation",
           concepts: ["print", "strings"],
           difficulty: 1,
           intro: `
@@ -55,84 +105,84 @@ export const course = {
               ["( )", "round brackets come straight after a command's name and hold what you give it. <code>print(…)</code> means \"print this\". Without them Python just looks at the command and doesn't run it."],
               ['" "', "quotes mark the start and end of text (a <em>string</em>). Without them Python thinks the words are names of things it should already know, and gives an error."],
             ])}
-            <p><strong>Your task:</strong> make the program print exactly <code>Hello, rig!</code></p>
+            <p><strong>Your task:</strong> make the program print exactly <code>Hello, outstation!</code></p>
             <p>Press <strong>Run</strong> to try it, then <strong>Check</strong> to see if you got it.</p>`,
           starter: `# Lines starting with # are notes for humans. Python ignores them.\n# Change the text inside the quotes:\nprint("Hello, world!")\n`,
           hints: [
             "Only the text inside the quotes needs to change.",
             "Watch the details: a capital H, a comma after Hello, and an exclamation mark at the end.",
-            'The whole line is: print("Hello, rig!")',
+            'The whole line is: print("Hello, outstation!")',
           ],
-          solution: `print("Hello, rig!")\n`,
+          solution: `print("Hello, outstation!")\n`,
           checks: [
             `assert output.strip() != "", "Nothing was printed yet. Use print( ) to show some text."`,
-            `assert "Hello, rig!" in lines, "Close! The output should be exactly: Hello, rig!  Check capitals, the comma and the exclamation mark."`,
+            `assert "Hello, outstation!" in lines, "Close! The output should be exactly: Hello, outstation!  Check capitals, the comma and the exclamation mark."`,
           ],
         },
         {
           id: "m01-e02-bit-depth",
-          title: "Store a bit depth",
+          title: "Store a wet well level",
           concepts: ["variables", "numbers", "print"],
           difficulty: 1,
           intro: `
-            <p>A <strong>variable</strong> is a name that holds a value. Rig software keeps readings like depth in variables.</p>
-            <pre>hook_load = 182.4
-print("Hook load:", hook_load, "t")</pre>
-            <p>That prints <code>Hook load: 182.4 t</code>. Numbers do <em>not</em> go in quotes.</p>
+            <p>A <strong>variable</strong> is a name that holds a value. Telemetry software keeps readings like levels and flows in variables.</p>
+            <pre>outlet_flow = 43.2
+print("Outlet flow:", outlet_flow, "l/s")</pre>
+            <p>That prints <code>Outlet flow: 43.2 l/s</code>. Numbers do <em>not</em> go in quotes.</p>
             ${why([
               ["=", "means \"store the value on the right in the name on the left\". It is not \"equals\" like in maths; read it as \"becomes\"."],
-              ["_", "the underscore joins words in a name, because names can't have spaces. <code>hook load</code> would be two names; <code>hook_load</code> is one."],
+              ["_", "the underscore joins words in a name, because names can't have spaces. <code>outlet flow</code> would be two names; <code>outlet_flow</code> is one."],
               [",", "inside <code>print( )</code>, commas separate the different things to show. Python puts a space between each one for you."],
-              ["182.4", "a number has no quotes. With quotes, <code>\"182.4\"</code> would be text that just looks like a number, and you couldn't do maths with it."],
+              ["43.2", "a number has no quotes. With quotes, <code>\"43.2\"</code> would be text that just looks like a number, and you couldn't do maths with it."],
             ])}
             <p><strong>Your task:</strong></p>
             <ol>
-              <li>Make a variable called <code>bit_depth</code> that holds the number <code>2500.5</code></li>
-              <li>Print <code>Bit depth: 2500.5 m</code> using that variable</li>
+              <li>Make a variable called <code>well_level</code> that holds the number <code>2.35</code></li>
+              <li>Print <code>Wet well level: 2.35 m</code> using that variable</li>
             </ol>`,
           starter: `# Make your variable on the next line\n\n# Then print it with a label and units\n`,
           hints: [
             "A variable is made with a name, an equals sign, then the value: name = value",
-            "Write bit_depth = 2500.5 (no quotes, because it is a number).",
-            'print can show several things separated by commas: print("Bit depth:", bit_depth, "m")',
+            "Write well_level = 2.35 (no quotes, because it is a number).",
+            'print can show several things separated by commas: print("Wet well level:", well_level, "m")',
           ],
-          solution: `bit_depth = 2500.5\nprint("Bit depth:", bit_depth, "m")\n`,
+          solution: `well_level = 2.35\nprint("Wet well level:", well_level, "m")\n`,
           checks: [
-            `assert "bit_depth" in ns, "I can't find a variable called bit_depth. Check the spelling, including the underscore."`,
-            `assert not isinstance(ns["bit_depth"], str), "bit_depth holds text. Remove the quotes so it holds a number."`,
-            `assert ns["bit_depth"] == 2500.5, f"bit_depth is {ns['bit_depth']!r}, but it should be 2500.5"`,
-            `assert "Bit depth: 2500.5 m" in lines, "bit_depth is right! Now print exactly: Bit depth: 2500.5 m"`,
+            `assert "well_level" in ns, "I can't find a variable called well_level. Check the spelling, including the underscore."`,
+            `assert not isinstance(ns["well_level"], str), "well_level holds text. Remove the quotes so it holds a number."`,
+            `assert ns["well_level"] == 2.35, f"well_level is {ns['well_level']!r}, but it should be 2.35"`,
+            `assert "Wet well level: 2.35 m" in lines, "well_level is right! Now print exactly: Wet well level: 2.35 m"`,
           ],
         },
         {
           id: "m01-e03-feet-to-metres",
-          title: "Feet to metres",
+          title: "Convert a flow reading",
           concepts: ["numbers", "arithmetic", "round"],
           difficulty: 1,
           intro: `
             <p>Python is a calculator. It uses <code>+</code> add, <code>-</code> subtract, <code>*</code> multiply and <code>/</code> divide.</p>
-            <pre>pipe_length_ft = 31
-pipe_length_m = pipe_length_ft * 0.3048
-print(round(pipe_length_m, 2))</pre>
-            <p>That prints <code>9.45</code>.</p>
+            <pre>level_mm = 2350
+level_m = level_mm / 1000
+print(round(level_m, 2))</pre>
+            <p>That prints <code>2.35</code>.</p>
             ${why([
-              ["*", "is multiply. Keyboards have no × sign, so programming uses the star."],
+              ["*", "is multiply and <code>/</code> is divide. Keyboards have no × or ÷ signs, so programming uses these."],
               [".", "in a number, the dot is the decimal point. Python always uses a dot, never a comma, for decimals."],
               ["round(x, 2)", "<code>round</code> is another command. Its brackets hold two things, split by a comma: the number, and how many decimal places to keep."],
               ["( ( ) )", "brackets inside brackets are worked out from the inside first, just like in maths."],
             ])}
-            <p><strong>Your task:</strong> the bit is at <code>8200</code> feet. Work out <code>depth_m</code> (1 foot = 0.3048 m) and print it rounded to 1 decimal place. It should print <code>2499.4</code></p>`,
-          starter: `depth_ft = 8200\ndepth_m = ___\nprint(round(depth_m, 1))\n`,
+            <p><strong>Your task:</strong> the outlet flow is <code>42.5</code> litres per second. Work out <code>flow_m3h</code> in cubic metres per hour (multiply by 3.6) and print it rounded to 1 decimal place. It should print <code>153.0</code></p>`,
+          starter: `flow_ls = 42.5\nflow_m3h = ___\nprint(round(flow_m3h, 1))\n`,
           hints: [
-            "Replace ___ with a sum that uses depth_ft.",
-            "To turn feet into metres, multiply by 0.3048.",
-            "depth_m = depth_ft * 0.3048",
+            "Replace ___ with a sum that uses flow_ls.",
+            "To turn litres per second into cubic metres per hour, multiply by 3.6.",
+            "flow_m3h = flow_ls * 3.6",
           ],
-          solution: `depth_ft = 8200\ndepth_m = depth_ft * 0.3048\nprint(round(depth_m, 1))\n`,
+          solution: `flow_ls = 42.5\nflow_m3h = flow_ls * 3.6\nprint(round(flow_m3h, 1))\n`,
           checks: [
-            `assert "depth_m" in ns, "Keep the variable called depth_m."`,
-            `assert isinstance(ns["depth_m"], (int, float)) and abs(ns["depth_m"] - 2499.36) < 0.001, "depth_m isn't right yet. It should be depth_ft multiplied by 0.3048."`,
-            `assert "2499.4" in lines, "The number is right! Now print it with round(depth_m, 1)."`,
+            `assert "flow_m3h" in ns, "Keep the variable called flow_m3h."`,
+            `assert isinstance(ns["flow_m3h"], (int, float)) and abs(ns["flow_m3h"] - 153.0) < 0.001, "flow_m3h isn't right yet. It should be flow_ls multiplied by 3.6."`,
+            `assert "153.0" in lines, "The number is right! Now print it with round(flow_m3h, 1)."`,
           ],
         },
         {
@@ -142,26 +192,26 @@ print(round(pipe_length_m, 2))</pre>
           difficulty: 2,
           intro: `
             <p>An <strong>f-string</strong> lets you drop variables straight into text. Put an <code>f</code> before the opening quote and the variable name in curly brackets.</p>
-            <pre>rig = "Rig 12"
-crew = 14
-print(f"{rig} has {crew} crew on board")</pre>
-            <p>That prints <code>Rig 12 has 14 crew on board</code>.</p>
+            <pre>site = "Reservoir 3"
+pumps = 2
+print(f"{site} has {pumps} pumps")</pre>
+            <p>That prints <code>Reservoir 3 has 2 pumps</code>.</p>
             ${why([
               ['f"…"', "the <code>f</code> stands for <em>formatted</em>. It tells Python to look inside the text for curly brackets and fill them in."],
               ["{ }", "curly brackets mark a gap to fill. Whatever variable name is inside gets swapped for its value."],
-              ['"Rig 12"', "this value is text, so it needs quotes. <code>crew = 14</code> is a number, so it doesn't."],
+              ['"Reservoir 3"', "this value is text, so it needs quotes. <code>pumps = 2</code> is a number, so it doesn't."],
             ])}
-            <p><strong>Your task:</strong> using the two variables and an f-string, print exactly <code>Well Alpha-7 is at 2500.5 m</code></p>`,
-          starter: `well_name = "Alpha-7"\ndepth = 2500.5\n\n# This prints the names, not the values. Fix it with an f-string:\nprint("Well well_name is at depth m")\n`,
+            <p><strong>Your task:</strong> using the two variables and an f-string, print exactly <code>Site PS-104 level is 2.35 m</code></p>`,
+          starter: `site = "PS-104"\nlevel = 2.35\n\n# This prints the names, not the values. Fix it with an f-string:\nprint("Site site level is level m")\n`,
           hints: [
             "Put the letter f right before the opening quote.",
-            "Wrap each variable name in curly brackets: {well_name}",
-            'print(f"Well {well_name} is at {depth} m")',
+            "Wrap each variable name in curly brackets: {site}",
+            'print(f"Site {site} level is {level} m")',
           ],
-          solution: `well_name = "Alpha-7"\ndepth = 2500.5\nprint(f"Well {well_name} is at {depth} m")\n`,
+          solution: `site = "PS-104"\nlevel = 2.35\nprint(f"Site {site} level is {level} m")\n`,
           checks: [
-            `assert "Well Alpha-7 is at 2500.5 m" in lines, "Not yet. The output should be: Well Alpha-7 is at 2500.5 m"`,
-            `assert "{" in code, "That's the right text, but use an f-string with {well_name} and {depth} so it updates when the values change."`,
+            `assert "Site PS-104 level is 2.35 m" in lines, "Not yet. The output should be: Site PS-104 level is 2.35 m"`,
+            `assert "{" in code, "That's the right text, but use an f-string with {site} and {level} so it updates when the values change."`,
           ],
         },
         {
@@ -169,29 +219,29 @@ print(f"{rig} has {crew} crew on board")</pre>
           title: "Ask the user a question",
           concepts: ["input", "strings", "variables"],
           difficulty: 2,
-          stdin: "Alpha-7",
+          stdin: "PS-104",
           intro: `
             <p><code>input()</code> pauses, asks the user to type something, and gives you back what they typed as text.</p>
-            <pre>operator = input("Your name? ")
-print("Welcome,", operator)</pre>
-            <p>In this app, the answers come from the <strong>Program input</strong> box under the editor. It's already filled in with <code>Alpha-7</code>.</p>
+            <pre>engineer = input("Your name? ")
+print("Welcome,", engineer)</pre>
+            <p>In this app, the answers come from the <strong>Program input</strong> box under the editor. It's already filled in with <code>PS-104</code>.</p>
             ${why([
               ["input( )", "the text inside the brackets is the question shown to the user. The answer is what <code>input</code> hands back."],
               ["name = input(…)", "the <code>=</code> catches the answer and stores it, so you can use it later. Without it the answer would be lost."],
               ['"Your name? "', "the space before the closing quote stops the answer being squashed up against the question."],
             ])}
-            <p><strong>Your task:</strong> use <code>input()</code> to ask for the well name and store it in <code>well</code>. Then print <code>Logging data for</code> followed by the name.</p>`,
-          starter: `well = "???"\nprint("Logging data for", well)\n`,
+            <p><strong>Your task:</strong> use <code>input()</code> to ask for the outstation name and store it in <code>outstation</code>. Then print <code>Polling outstation</code> followed by the name.</p>`,
+          starter: `outstation = "???"\nprint("Polling outstation", outstation)\n`,
           hints: [
             "Replace \"???\" with a call to input().",
-            'Give input a question: input("Well name? ")',
-            'well = input("Well name? ")',
+            'Give input a question: input("Outstation name? ")',
+            'outstation = input("Outstation name? ")',
           ],
-          solution: `well = input("Well name? ")\nprint("Logging data for", well)\n`,
+          solution: `outstation = input("Outstation name? ")\nprint("Polling outstation", outstation)\n`,
           checks: [
-            `assert "input(" in code, "Use input( ) to ask for the well name instead of typing it in."`,
-            `assert isinstance(ns.get("well"), str) and ns["well"] not in ("", "???"), "Store the answer from input( ) in the variable well."`,
-            `assert ("Logging data for " + ns["well"]) in output, "Now print: Logging data for, then the well name."`,
+            `assert "input(" in code, "Use input( ) to ask for the outstation name instead of typing it in."`,
+            `assert isinstance(ns.get("outstation"), str) and ns["outstation"] not in ("", "???"), "Store the answer from input( ) in the variable outstation."`,
+            `assert ("Polling outstation " + ns["outstation"]) in output, "Now print: Polling outstation, then the name."`,
           ],
         },
       ],
@@ -203,40 +253,40 @@ print("Welcome,", operator)</pre>
       exercises: [
         {
           id: "m02-e01-if-else",
-          title: "Hook load alarm",
+          title: "High level alarm",
           concepts: ["if", "else", "comparison", "indentation"],
           difficulty: 2,
           intro: `
             <p><code>if</code> runs some lines only when something is true. <code>else</code> runs other lines when it isn't.</p>
-            <pre>pressure = 3500
-if pressure > 3000:
-    print("High pressure")
+            <pre>battery = 11.2
+if battery &lt; 11.5:
+    print("Battery low")
 else:
-    print("Pressure OK")</pre>
+    print("Battery OK")</pre>
             ${why([
               [":", "the colon at the end of the <code>if</code> line means \"here comes the block of lines that belongs to this\". Forget it and you get a SyntaxError."],
               ["    (4 spaces)", "the indent shows which lines are inside the <code>if</code>. Python uses spaces instead of brackets for this, so lining them up matters. The editor adds them for you after a colon."],
-              ["&gt;", "is \"greater than\". Others: <code>&lt;</code> less than, <code>&gt;=</code> at least, <code>&lt;=</code> at most, <code>==</code> equal to, <code>!=</code> not equal."],
+              ["&lt;", "is \"less than\". Others: <code>&gt;</code> greater than, <code>&gt;=</code> at least, <code>&lt;=</code> at most, <code>==</code> equal to, <code>!=</code> not equal."],
               ["==", "two equals signs <em>compare</em>. One equals sign <em>stores</em>. Mixing them up is the most common beginner mistake."],
             ])}
-            <p><strong>Your task:</strong> if <code>hook_load</code> is more than 250, print <code>ALARM: hook load high</code>, otherwise print <code>Hook load OK</code>.</p>`,
-          starter: `hook_load = 265\n\n# Write your if / else below\n`,
+            <p><strong>Your task:</strong> if <code>level</code> is more than 3.0, print <code>ALARM: high level</code>, otherwise print <code>Level OK</code>.</p>`,
+          starter: `level = 3.4  # wet well level in metres\n\n# Write your if / else below\n`,
           hints: [
-            "Start with: if hook_load > 250:",
+            "Start with: if level > 3.0:",
             "The line after the if needs 4 spaces in front of it.",
-            'if hook_load > 250:\n    print("ALARM: hook load high")\nelse:\n    print("Hook load OK")',
+            'if level > 3.0:\n    print("ALARM: high level")\nelse:\n    print("Level OK")',
           ],
-          solution: `hook_load = 265\nif hook_load > 250:\n    print("ALARM: hook load high")\nelse:\n    print("Hook load OK")\n`,
+          solution: `level = 3.4\nif level > 3.0:\n    print("ALARM: high level")\nelse:\n    print("Level OK")\n`,
           checks: [
-            `assert "ALARM: hook load high" in lines, "With hook_load = 265 the program should print: ALARM: hook load high"`,
-            `assert "Hook load OK" not in lines, "Only one message should print. Use else so the second message only shows when the load is fine."`,
-            `low = rerun(re.sub(r"hook_load\\s*=\\s*[0-9.]+", "hook_load = 200", code, count=1))
-assert "Hook load OK" in low and "ALARM" not in low, "When hook_load is 200 your program should print: Hook load OK. Did you use if and else?"`,
+            `assert "ALARM: high level" in lines, "With level = 3.4 the program should print: ALARM: high level"`,
+            `assert "Level OK" not in lines, "Only one message should print. Use else so the second message only shows when the level is fine."`,
+            `low = rerun(re.sub(r"level\\s*=\\s*[0-9.]+", "level = 1.2", code, count=1))
+assert "Level OK" in low and "ALARM" not in low, "When level is 1.2 your program should print: Level OK. Did you use if and else?"`,
           ],
         },
         {
           id: "m02-e02-elif",
-          title: "Rate of penetration bands",
+          title: "Reservoir level bands",
           concepts: ["if", "elif", "else", "comparison"],
           difficulty: 2,
           intro: `
@@ -253,50 +303,50 @@ else:
               [":", "every <code>if</code>, <code>elif</code> and <code>else</code> line ends with a colon, because each one starts a new block."],
               ["else:", "has no test of its own. It catches everything left over."],
             ])}
-            <p><strong>Your task:</strong> print <code>Slow</code> if <code>rop</code> is under 10, <code>Normal</code> if it's under 30, otherwise <code>Fast</code>.</p>`,
-          starter: `rop = 18  # metres per hour\n\nif rop < 10:\n    print("Slow")\n# Add an elif for Normal and an else for Fast\n`,
+            <p><strong>Your task:</strong> print <code>Low</code> if <code>level_pct</code> is under 20, <code>Normal</code> if it's under 80, otherwise <code>High</code>.</p>`,
+          starter: `level_pct = 55  # reservoir level, percent full\n\nif level_pct < 20:\n    print("Low")\n# Add an elif for Normal and an else for High\n`,
           hints: [
-            "Add a line starting elif rop < 30: under the first print.",
+            "Add a line starting elif level_pct < 80: under the first print.",
             "Line up elif and else with the if (no spaces in front).",
-            'elif rop < 30:\n    print("Normal")\nelse:\n    print("Fast")',
+            'elif level_pct < 80:\n    print("Normal")\nelse:\n    print("High")',
           ],
-          solution: `rop = 18\nif rop < 10:\n    print("Slow")\nelif rop < 30:\n    print("Normal")\nelse:\n    print("Fast")\n`,
+          solution: `level_pct = 55\nif level_pct < 20:\n    print("Low")\nelif level_pct < 80:\n    print("Normal")\nelse:\n    print("High")\n`,
           checks: [
-            `assert "Normal" in lines, "With rop = 18 the program should print: Normal"`,
+            `assert "Normal" in lines, "With level_pct = 55 the program should print: Normal"`,
             `assert "elif" in code, "Use elif for the middle band."`,
-            `for value, want in [(5, "Slow"), (45, "Fast"), (18, "Normal")]:
-    out = rerun(re.sub(r"rop\\s*=\\s*[0-9.]+", f"rop = {value}", code, count=1)).split()
-    assert out == [want], f"When rop is {value}, your program should print only: {want}"`,
+            `for value, want in [(5, "Low"), (95, "High"), (55, "Normal")]:
+    out = rerun(re.sub(r"level_pct\\s*=\\s*[0-9.]+", f"level_pct = {value}", code, count=1)).split()
+    assert out == [want], f"When level_pct is {value}, your program should print only: {want}"`,
           ],
         },
         {
           id: "m02-e03-and-or",
-          title: "Two conditions at once",
+          title: "Pump running, no flow",
           concepts: ["booleans", "and", "or", "if"],
           difficulty: 2,
           intro: `
             <p><code>True</code> and <code>False</code> are values too. Use <code>and</code> when <em>both</em> things must be true, and <code>or</code> when <em>either</em> is enough.</p>
-            <pre>alarm_on = True
-crew_on_floor = False
-if alarm_on and crew_on_floor:
-    print("Clear the floor")</pre>
+            <pre>mains_fail = True
+on_battery = True
+if mains_fail and on_battery:
+    print("Running on battery")</pre>
             ${why([
-              ["True / False", "start with a capital letter and have no quotes. They are yes/no values, not text."],
+              ["True / False", "start with a capital letter and have no quotes. They are yes/no values, like a binary input being on or off."],
               ["and", "both sides must be true. <code>or</code>: at least one side must be true. <code>not</code> flips true and false."],
             ])}
-            <p><strong>Your task:</strong> if the pump is on <em>and</em> the standpipe pressure is above 3000, print <code>Check pressure</code>. Otherwise print <code>Normal</code>.</p>`,
-          starter: `pump_on = True\nstandpipe_pressure = 3200  # psi\n\n`,
+            <p><strong>Your task:</strong> if the pump is running <em>and</em> the flow is below 5, print <code>Check pump: no flow</code>. Otherwise print <code>Normal</code>.</p>`,
+          starter: `pump_running = True\nflow = 1.2  # litres per second\n\n`,
           hints: [
             "You need one if with two tests joined by and.",
-            "if pump_on and standpipe_pressure > 3000:",
-            'if pump_on and standpipe_pressure > 3000:\n    print("Check pressure")\nelse:\n    print("Normal")',
+            "if pump_running and flow < 5:",
+            'if pump_running and flow < 5:\n    print("Check pump: no flow")\nelse:\n    print("Normal")',
           ],
-          solution: `pump_on = True\nstandpipe_pressure = 3200\nif pump_on and standpipe_pressure > 3000:\n    print("Check pressure")\nelse:\n    print("Normal")\n`,
+          solution: `pump_running = True\nflow = 1.2\nif pump_running and flow < 5:\n    print("Check pump: no flow")\nelse:\n    print("Normal")\n`,
           checks: [
-            `assert "Check pressure" in lines, "With the pump on and 3200 psi, print: Check pressure"`,
+            `assert "Check pump: no flow" in lines, "With the pump running and 1.2 l/s, print: Check pump: no flow"`,
             `assert re.search(r"\\band\\b", code), "Join the two tests with and."`,
-            `off = rerun(re.sub(r"pump_on\\s*=\\s*True", "pump_on = False", code, count=1)).split()
-assert off == ["Normal"], "When the pump is off your program should print only: Normal"`,
+            `off = rerun(re.sub(r"pump_running\\s*=\\s*True", "pump_running = False", code, count=1)).split()
+assert off == ["Normal"], "When the pump is stopped your program should print only: Normal"`,
           ],
         },
       ],
@@ -308,35 +358,35 @@ assert off == ["Normal"], "When the pump is off your program should print only: 
       exercises: [
         {
           id: "m03-e01-for-range",
-          title: "Count the stands",
+          title: "Poll each outstation",
           concepts: ["for", "range", "loops"],
           difficulty: 2,
           intro: `
             <p>A <code>for</code> loop repeats lines for each value. <code>range(1, 4)</code> gives 1, 2, 3. It stops <em>before</em> the last number.</p>
-            <pre>for joint in range(1, 4):
-    print("Joint", joint)</pre>
+            <pre>for pump in range(1, 4):
+    print("Pump", pump)</pre>
             ${why([
-              ["for joint in", "<code>joint</code> is a variable you name. Each time round the loop it holds the next value."],
+              ["for pump in", "<code>pump</code> is a variable you name. Each time round the loop it holds the next value."],
               ["range(1, 4)", "start at 1, stop before 4. That catches everyone out at first."],
               [":", "and the indent, again: the indented lines are the ones that repeat."],
             ])}
-            <p><strong>Your task:</strong> fix the loop so it prints <code>Stand 1</code> through to <code>Stand 5</code>.</p>`,
-          starter: `for number in range(1, 2):\n    print("Stand", number)\n`,
+            <p><strong>Your task:</strong> fix the loop so it prints <code>Polling outstation 1</code> through to <code>Polling outstation 5</code>.</p>`,
+          starter: `for number in range(1, 2):\n    print("Polling outstation", number)\n`,
           hints: [
             "Only the numbers in range( ) need to change.",
             "range stops before the second number. To reach 5 you need to stop at 6.",
             "for number in range(1, 6):",
           ],
-          solution: `for number in range(1, 6):\n    print("Stand", number)\n`,
+          solution: `for number in range(1, 6):\n    print("Polling outstation", number)\n`,
           checks: [
-            `got = [l for l in lines if l.startswith("Stand")]
-assert got == [f"Stand {n}" for n in range(1, 6)], f"Expected Stand 1 to Stand 5, but got {len(got)} line(s). Remember range stops before the second number."`,
+            `got = [l for l in lines if l.startswith("Polling outstation")]
+assert got == [f"Polling outstation {n}" for n in range(1, 6)], f"Expected outstations 1 to 5, but got {len(got)} line(s). Remember range stops before the second number."`,
             `assert "for" in code, "Use a for loop rather than five print lines."`,
           ],
         },
         {
           id: "m03-e02-lists",
-          title: "A list of depth readings",
+          title: "A list of level readings",
           concepts: ["lists", "for", "loops"],
           difficulty: 2,
           intro: `
@@ -349,73 +399,73 @@ for pump in pumps:
               [",", "commas separate the items in the list."],
               ["pumps / pump", "a common habit: name the list as a plural, and the loop variable as the singular. It reads like English."],
             ])}
-            <p><strong>Your task:</strong> loop through <code>depths</code> and print each one followed by <code>m</code>, like <code>2500.5 m</code>.</p>`,
-          starter: `depths = [2500.5, 2501.0, 2501.8]\n\n# Loop through depths and print each one with " m"\n`,
+            <p><strong>Your task:</strong> loop through <code>levels</code> and print each one followed by <code>m</code>, like <code>2.35 m</code>.</p>`,
+          starter: `levels = [2.35, 2.41, 2.48]\n\n# Loop through levels and print each one with " m"\n`,
           hints: [
-            "Start with: for depth in depths:",
-            "Inside the loop, print the depth and the unit, separated by a comma.",
-            'for depth in depths:\n    print(depth, "m")',
+            "Start with: for level in levels:",
+            "Inside the loop, print the level and the unit, separated by a comma.",
+            'for level in levels:\n    print(level, "m")',
           ],
-          solution: `depths = [2500.5, 2501.0, 2501.8]\nfor depth in depths:\n    print(depth, "m")\n`,
+          solution: `levels = [2.35, 2.41, 2.48]\nfor level in levels:\n    print(level, "m")\n`,
           checks: [
-            `assert lines == ["2500.5 m", "2501.0 m", "2501.8 m"], "Print each depth on its own line with m after it, like: 2500.5 m"`,
+            `assert lines == ["2.35 m", "2.41 m", "2.48 m"], "Print each level on its own line with m after it, like: 2.35 m"`,
             `assert "for" in code, "Use a for loop to go through the list."`,
           ],
         },
         {
           id: "m03-e03-list-stats",
-          title: "Average weight on bit",
+          title: "Average outlet flow",
           concepts: ["lists", "sum", "len", "max", "arithmetic"],
           difficulty: 3,
           intro: `
             <p>Python has handy commands for lists: <code>sum()</code> adds them up, <code>len()</code> counts them, <code>max()</code> and <code>min()</code> find the biggest and smallest.</p>
-            <pre>torque = [10, 12, 11]
-print(sum(torque) / len(torque))   # 11.0</pre>
+            <pre>voltages = [12.6, 12.4, 12.5]
+print(sum(voltages) / len(voltages))   # 12.5</pre>
             ${why([
-              ["sum(torque) / len(torque)", "the total divided by how many there are: that's an average. Each command works out its own brackets first."],
+              ["sum(voltages) / len(voltages)", "the total divided by how many there are: that's an average. Each command works out its own brackets first."],
               ["len", "is short for <em>length</em>: how many items are in the list."],
               ["#", "anything after a hash on a line is a note for humans, even at the end of a line of code."],
             ])}
-            <p><strong>Your task:</strong> store the average of <code>wob</code> in <code>average</code>, then print <code>Average WOB: 13.9 t</code> (rounded to 1 place) and <code>Max WOB: 15.8</code></p>`,
-          starter: `wob = [12.5, 14.0, 13.2, 15.8]  # weight on bit, tonnes\n\naverage = ___\nprint("Average WOB:", round(average, 1), "t")\n# Print the maximum on the next line\n`,
+            <p><strong>Your task:</strong> store the average of <code>flows</code> in <code>average</code>, then print <code>Average flow: 43.9 l/s</code> (rounded to 1 place) and <code>Max flow: 45.8</code></p>`,
+          starter: `flows = [42.5, 44.0, 43.2, 45.8]  # litres per second\n\naverage = ___\nprint("Average flow:", round(average, 1), "l/s")\n# Print the maximum on the next line\n`,
           hints: [
             "An average is the total divided by how many there are.",
-            "average = sum(wob) / len(wob)",
-            'print("Max WOB:", max(wob))',
+            "average = sum(flows) / len(flows)",
+            'print("Max flow:", max(flows))',
           ],
-          solution: `wob = [12.5, 14.0, 13.2, 15.8]\naverage = sum(wob) / len(wob)\nprint("Average WOB:", round(average, 1), "t")\nprint("Max WOB:", max(wob))\n`,
+          solution: `flows = [42.5, 44.0, 43.2, 45.8]\naverage = sum(flows) / len(flows)\nprint("Average flow:", round(average, 1), "l/s")\nprint("Max flow:", max(flows))\n`,
           checks: [
-            `assert isinstance(ns.get("average"), (int, float)) and abs(ns["average"] - 13.875) < 0.001, "average isn't right yet. Use sum(wob) divided by len(wob)."`,
-            `assert "Average WOB: 13.9 t" in lines, "Print the average like this: Average WOB: 13.9 t"`,
-            `assert "Max WOB: 15.8" in lines, "Nearly there. Now print: Max WOB: 15.8 using max(wob)."`,
+            `assert isinstance(ns.get("average"), (int, float)) and abs(ns["average"] - 43.875) < 0.001, "average isn't right yet. Use sum(flows) divided by len(flows)."`,
+            `assert "Average flow: 43.9 l/s" in lines, "Print the average like this: Average flow: 43.9 l/s"`,
+            `assert "Max flow: 45.8" in lines, "Nearly there. Now print: Max flow: 45.8 using max(flows)."`,
           ],
         },
         {
           id: "m03-e04-while",
-          title: "Tripping out of the hole",
+          title: "Pump down the wet well",
           concepts: ["while", "loops", "counters"],
           difficulty: 3,
           intro: `
             <p>A <code>while</code> loop keeps going <em>as long as</em> something is true. Something inside it must change, or it never stops. (If that happens, press <strong>Stop</strong>.)</p>
-            <pre>fuel = 3
-while fuel &gt; 0:
-    print("Running, fuel left:", fuel)
-    fuel = fuel - 1</pre>
+            <pre>retries = 3
+while retries &gt; 0:
+    print("Calling outstation, tries left:", retries)
+    retries = retries - 1</pre>
             ${why([
-              ["fuel = fuel - 1", "work out the right side first (fuel minus 1), then store it back in <code>fuel</code>. That's how you count down."],
+              ["retries = retries - 1", "work out the right side first (retries minus 1), then store it back in <code>retries</code>. That's how you count down."],
               ["while … :", "the colon and indented lines work just like <code>if</code>, except the block repeats."],
             ])}
-            <p><strong>Your task:</strong> each stand pulled raises the bit 30 m. Count how many stands it takes to get from 120 m to the surface. Add 1 to <code>stands</code> each time round, then print <code>Stands pulled: 4</code></p>`,
-          starter: `depth = 120\nstands = 0\n\nwhile depth > 0:\n    depth = depth - 30\n    # add 1 to stands here\n\nprint("Stands pulled:", stands)\n`,
+            <p><strong>Your task:</strong> the pump lowers the wet well by 30 cm a minute. Count how many minutes it takes to pump down from 120 cm. Add 1 to <code>minutes</code> each time round, then print <code>Minutes to pump down: 4</code></p>`,
+          starter: `level_cm = 120\nminutes = 0\n\nwhile level_cm > 0:\n    level_cm = level_cm - 30\n    # add 1 to minutes here\n\nprint("Minutes to pump down:", minutes)\n`,
           hints: [
             "Counting up works like counting down, but with a plus.",
-            "Make sure the new line has the same 4-space indent as depth = depth - 30.",
-            "    stands = stands + 1",
+            "Make sure the new line has the same 4-space indent as level_cm = level_cm - 30.",
+            "    minutes = minutes + 1",
           ],
-          solution: `depth = 120\nstands = 0\nwhile depth > 0:\n    depth = depth - 30\n    stands = stands + 1\nprint("Stands pulled:", stands)\n`,
+          solution: `level_cm = 120\nminutes = 0\nwhile level_cm > 0:\n    level_cm = level_cm - 30\n    minutes = minutes + 1\nprint("Minutes to pump down:", minutes)\n`,
           checks: [
-            `assert ns.get("stands") == 4, f"stands ended up as {ns.get('stands')!r}, but it should be 4. Add 1 to stands inside the loop."`,
-            `assert "Stands pulled: 4" in lines, "Print the result like this: Stands pulled: 4"`,
+            `assert ns.get("minutes") == 4, f"minutes ended up as {ns.get('minutes')!r}, but it should be 4. Add 1 to minutes inside the loop."`,
+            `assert "Minutes to pump down: 4" in lines, "Print the result like this: Minutes to pump down: 4"`,
             `assert "while" in code, "Keep the while loop."`,
           ],
         },
@@ -433,58 +483,58 @@ while fuel &gt; 0:
           difficulty: 3,
           intro: `
             <p>A <strong>function</strong> is your own reusable command. You've been using Python's (<code>print</code>, <code>round</code>…); now make one.</p>
-            <pre>def psi_to_bar(psi):
-    return psi * 0.0689476
+            <pre>def bar_to_metres(bar):
+    return bar * 10.2
 
-print(psi_to_bar(3000))   # 206.84…</pre>
+print(bar_to_metres(2))   # 20.4 metres of water</pre>
             ${why([
               ["def", "short for <em>define</em>. It creates the function but doesn't run it yet."],
-              ["(psi)", "the brackets hold the <em>parameter</em>: a name for whatever value gets passed in when the function is used."],
+              ["(bar)", "the brackets hold the <em>parameter</em>: a name for whatever value gets passed in when the function is used."],
               [":", "and the indent: the indented lines are the function's body."],
               ["return", "hands the answer back to whoever called the function. <code>print</code> only shows it on screen; <code>return</code> lets other code use it."],
             ])}
-            <p><strong>Your task:</strong> finish <code>ft_to_m</code> so it <em>returns</em> the length in metres (feet × 0.3048).</p>`,
-          starter: `def ft_to_m(feet):\n    # return the length in metres\n    pass\n\nprint(ft_to_m(1000))\n`,
+            <p><strong>Your task:</strong> finish <code>ls_to_m3h</code> so it <em>returns</em> the flow in cubic metres per hour (litres per second × 3.6).</p>`,
+          starter: `def ls_to_m3h(ls):\n    # return the flow in m3/h\n    pass\n\nprint(ls_to_m3h(100))\n`,
           hints: [
             "Replace pass with a return line.",
-            "Use the parameter name, feet, in your sum.",
-            "    return feet * 0.3048",
+            "Use the parameter name, ls, in your sum.",
+            "    return ls * 3.6",
           ],
-          solution: `def ft_to_m(feet):\n    return feet * 0.3048\n\nprint(ft_to_m(1000))\n`,
+          solution: `def ls_to_m3h(ls):\n    return ls * 3.6\n\nprint(ls_to_m3h(100))\n`,
           checks: [
-            `assert callable(ns.get("ft_to_m")), "Keep the function called ft_to_m."`,
-            `assert ns["ft_to_m"](1000) is not None, "ft_to_m gives back nothing. Use return, not print, inside the function."`,
-            `assert abs(ns["ft_to_m"](1000) - 304.8) < 1e-6 and abs(ns["ft_to_m"](10) - 3.048) < 1e-6, "ft_to_m returns the wrong number. It should be feet * 0.3048."`,
+            `assert callable(ns.get("ls_to_m3h")), "Keep the function called ls_to_m3h."`,
+            `assert ns["ls_to_m3h"](100) is not None, "ls_to_m3h gives back nothing. Use return, not print, inside the function."`,
+            `assert abs(ns["ls_to_m3h"](100) - 360) < 1e-6 and abs(ns["ls_to_m3h"](10) - 36) < 1e-6, "ls_to_m3h returns the wrong number. It should be ls * 3.6."`,
           ],
         },
         {
           id: "m04-e02-gas-status",
-          title: "Gas level checker",
+          title: "RTU battery checker",
           concepts: ["functions", "return", "if", "elif"],
           difficulty: 3,
           intro: `
             <p>Functions can make decisions and return different answers.</p>
-            <pre>def tank_status(level):
-    if level &lt; 20:
-        return "Refill"
-    return "OK"</pre>
+            <pre>def door_status(door_open):
+    if door_open:
+        return "Intruder alarm"
+    return "Secure"</pre>
             ${why([
               ["8 spaces", "lines inside an <code>if</code> that's inside a function are indented twice: once for the function, once for the <code>if</code>."],
-              ["return", "stops the function straight away. That's why the last <code>return \"OK\"</code> only happens when the <code>if</code> didn't."],
+              ["return", "stops the function straight away. That's why the last <code>return \"Secure\"</code> only happens when the <code>if</code> didn't."],
             ])}
-            <p><strong>Your task:</strong> finish <code>gas_status(percent)</code> so it returns <code>"Normal"</code> below 1, <code>"Raised"</code> from 1 up to (not including) 5, and <code>"High"</code> at 5 or more.</p>`,
-          starter: `def gas_status(percent):\n    if percent < 1:\n        return "Normal"\n    # add the other two levels\n\nprint(gas_status(0.4))\nprint(gas_status(3))\nprint(gas_status(7))\n`,
+            <p><strong>Your task:</strong> finish <code>battery_status(volts)</code> so it returns <code>"Replace"</code> below 11.0, <code>"Low"</code> from 11.0 up to (not including) 12.0, and <code>"OK"</code> at 12.0 or more. (These are practice thresholds, not a manufacturer's figures.)</p>`,
+          starter: `def battery_status(volts):\n    if volts < 11.0:\n        return "Replace"\n    # add the other two levels\n\nprint(battery_status(10.6))\nprint(battery_status(11.5))\nprint(battery_status(12.8))\n`,
           hints: [
-            "Add elif percent < 5: and return \"Raised\" under it.",
-            "Then add else: and return \"High\".",
-            '    elif percent < 5:\n        return "Raised"\n    else:\n        return "High"',
+            "Add elif volts < 12.0: and return \"Low\" under it.",
+            "Then add else: and return \"OK\".",
+            '    elif volts < 12.0:\n        return "Low"\n    else:\n        return "OK"',
           ],
-          solution: `def gas_status(percent):\n    if percent < 1:\n        return "Normal"\n    elif percent < 5:\n        return "Raised"\n    else:\n        return "High"\n\nprint(gas_status(0.4))\nprint(gas_status(3))\nprint(gas_status(7))\n`,
+          solution: `def battery_status(volts):\n    if volts < 11.0:\n        return "Replace"\n    elif volts < 12.0:\n        return "Low"\n    else:\n        return "OK"\n\nprint(battery_status(10.6))\nprint(battery_status(11.5))\nprint(battery_status(12.8))\n`,
           checks: [
-            `assert callable(ns.get("gas_status")), "Keep the function called gas_status."`,
-            `for value, want in [(0.4, "Normal"), (3, "Raised"), (7, "High"), (1, "Raised"), (5, "High")]:
-    got = ns["gas_status"](value)
-    assert got == want, f"gas_status({value}) gave {got!r}, but it should be {want!r}."`,
+            `assert callable(ns.get("battery_status")), "Keep the function called battery_status."`,
+            `for value, want in [(10.6, "Replace"), (11.5, "Low"), (12.8, "OK"), (11.0, "Low"), (12.0, "OK")]:
+    got = ns["battery_status"](value)
+    assert got == want, f"battery_status({value}) gave {got!r}, but it should be {want!r}."`,
           ],
         },
       ],
@@ -496,32 +546,32 @@ print(psi_to_bar(3000))   # 206.84…</pre>
       exercises: [
         {
           id: "m05-e01-split",
-          title: "Split a data line",
+          title: "Split a point list line",
           concepts: ["strings", "split", "lists", "indexing"],
           difficulty: 3,
           intro: `
-            <p>Data often arrives as one line of text. <code>.split(",")</code> cuts it at every comma and gives you a list of pieces.</p>
-            <pre>reading = "pump1,120"
-parts = reading.split(",")
-print(parts)      # ['pump1', '120']
-print(parts[0])   # pump1</pre>
+            <p>Point lists are often CSV files: one point per line, with the fields separated by commas. <code>.split(",")</code> cuts a line at every comma and gives you a list of pieces.</p>
+            <pre>row = "Pump 1,running"
+parts = row.split(",")
+print(parts)      # ['Pump 1', 'running']
+print(parts[0])   # Pump 1</pre>
             ${why([
               [".split", "the dot means \"use a command that belongs to this value\". Text has lots of its own commands, like <code>.split</code>, <code>.upper</code> and <code>.strip</code>."],
               ['(",")', "what to cut at. Here, a comma (in quotes, because it's text)."],
-              ["parts[0]", "square brackets after a list pick one item by position. Positions start at <strong>0</strong>, so <code>[0]</code> is the first and <code>[1]</code> the second."],
+              ["parts[0]", "square brackets after a list pick one item by position. Positions start at <strong>0</strong>, so <code>[0]</code> is the first, <code>[1]</code> the second and <code>[2]</code> the third."],
             ])}
-            <p><strong>Your task:</strong> split <code>line</code> and store the first piece in <code>item</code> and the second in <code>value</code>. Then print <code>Item 0108 = 2500.5</code></p>`,
-          starter: `line = "0108,2500.5"\n\nparts = ___\nitem = ___\nvalue = ___\nprint("Item", item, "=", value)\n`,
+            <p><strong>Your task:</strong> split <code>line</code> and store the pieces in <code>point_type</code>, <code>index</code> and <code>name</code>. Then print <code>AI 0 = Wet well level</code></p>`,
+          starter: `line = "AI,0,Wet well level"\n\nparts = ___\npoint_type = ___\nindex = ___\nname = ___\nprint(point_type, index, "=", name)\n`,
           hints: [
             'parts = line.split(",")',
-            "The first piece is parts[0] and the second is parts[1].",
-            'item = parts[0]\nvalue = parts[1]',
+            "The first piece is parts[0], the second parts[1], the third parts[2].",
+            "point_type = parts[0]\nindex = parts[1]\nname = parts[2]",
           ],
-          solution: `line = "0108,2500.5"\nparts = line.split(",")\nitem = parts[0]\nvalue = parts[1]\nprint("Item", item, "=", value)\n`,
+          solution: `line = "AI,0,Wet well level"\nparts = line.split(",")\npoint_type = parts[0]\nindex = parts[1]\nname = parts[2]\nprint(point_type, index, "=", name)\n`,
           checks: [
-            `assert ns.get("item") == "0108", f"item is {ns.get('item')!r}, but it should be '0108'. Remember the first piece is [0]."`,
-            `assert ns.get("value") == "2500.5", f"value is {ns.get('value')!r}, but it should be '2500.5'."`,
-            `assert "Item 0108 = 2500.5" in lines, "Print it like this: Item 0108 = 2500.5"`,
+            `assert ns.get("point_type") == "AI", f"point_type is {ns.get('point_type')!r}, but it should be 'AI'. Remember the first piece is [0]."`,
+            `assert ns.get("index") == "0" and ns.get("name") == "Wet well level", "index should be '0' and name should be 'Wet well level'. Use parts[1] and parts[2]."`,
+            `assert "AI 0 = Wet well level" in lines, "Print it like this: AI 0 = Wet well level"`,
           ],
         },
         {
@@ -530,59 +580,59 @@ print(parts[0])   # pump1</pre>
           concepts: ["strings", "slicing", "float", "types"],
           difficulty: 3,
           intro: `
-            <p>WITS lines have no comma: the first 4 characters are the item code and the rest is the value, like <code>01082500.5</code>. Cut text by position with a <strong>slice</strong>.</p>
-            <pre>tag = "PT-101"
-print(tag[:2])    # PT
-print(tag[3:])    # 101</pre>
+            <p>Some logs use fixed-width columns: the tag is always the first 4 characters, then a space, then the value, like <code>LT01 2.350</code>. Cut text by position with a <strong>slice</strong>.</p>
+            <pre>tag = "PS104-LT01"
+print(tag[:5])    # PS104
+print(tag[6:])    # LT01</pre>
             <p>Text that looks like a number is still text. <code>float()</code> turns it into a real number you can do maths with.</p>
             ${why([
               ["[:4]", "a slice: from the start up to (not including) position 4. That's the first 4 characters."],
-              ["[4:]", "from position 4 to the end. The colon means \"up to\" or \"from\"; leave a side empty to mean the start or the end."],
-              ["float( )", "a <em>float</em> is a number with a decimal point. <code>int()</code> is for whole numbers. <code>\"2500.5\" + 10</code> is an error; <code>float(\"2500.5\") + 10</code> is 2510.5."],
+              ["[5:]", "from position 5 to the end. The colon means \"up to\" or \"from\"; leave a side empty to mean the start or the end."],
+              ["float( )", "a <em>float</em> is a number with a decimal point. <code>int()</code> is for whole numbers. <code>\"2.35\" + 0.5</code> is an error; <code>float(\"2.35\") + 0.5</code> is 2.85."],
             ])}
-            <p><strong>Your task:</strong> set <code>item</code> to the first 4 characters and <code>value</code> to the rest as a number. Then print <code>0108 2510.5</code> (the value plus 10).</p>`,
-          starter: `raw = "01082500.5"\n\nitem = raw[:2]\nvalue = raw[4:]\nprint(item, value + 10)\n`,
+            <p><strong>Your task:</strong> set <code>tag</code> to the first 4 characters and <code>value</code> to the part after the space, as a number. Then print <code>LT01 2.85</code> (the value plus 0.5).</p>`,
+          starter: `raw = "LT01 2.350"\n\ntag = raw[:2]\nvalue = raw[5:]\nprint(tag, value + 0.5)\n`,
           hints: [
-            "The item code is 4 characters long, so the slice should be [:4].",
+            "The tag is 4 characters long, so the slice should be [:4].",
             "Wrap the second slice in float( ) so you can add to it.",
-            "item = raw[:4]\nvalue = float(raw[4:])",
+            "tag = raw[:4]\nvalue = float(raw[5:])",
           ],
-          solution: `raw = "01082500.5"\nitem = raw[:4]\nvalue = float(raw[4:])\nprint(item, value + 10)\n`,
+          solution: `raw = "LT01 2.350"\ntag = raw[:4]\nvalue = float(raw[5:])\nprint(tag, value + 0.5)\n`,
           checks: [
-            `assert ns.get("item") == "0108", f"item is {ns.get('item')!r}, but it should be the first 4 characters: '0108'."`,
+            `assert ns.get("tag") == "LT01", f"tag is {ns.get('tag')!r}, but it should be the first 4 characters: 'LT01'."`,
             `assert isinstance(ns.get("value"), float), "value is still text. Wrap the slice in float( ) to make it a number."`,
-            `assert ns["value"] == 2500.5, f"value is {ns['value']!r}, but it should be 2500.5."`,
-            `assert "0108 2510.5" in lines, "Print the item and the value plus 10: 0108 2510.5"`,
+            `assert ns["value"] == 2.35, f"value is {ns['value']!r}, but it should be 2.35."`,
+            `assert "LT01 2.85" in lines, "Print the tag and the value plus 0.5: LT01 2.85"`,
           ],
         },
         {
           id: "m05-e03-dictionaries",
-          title: "Look up WITS item names",
+          title: "Look up DNP3 point types",
           concepts: ["dictionaries", "lookup", "len"],
           difficulty: 3,
           intro: `
-            <p>A <strong>dictionary</strong> pairs a <em>key</em> with a <em>value</em>, like a real dictionary pairs a word with its meaning. It's perfect for turning WITS codes into names.</p>
-            <pre>units = {"0108": "m", "0114": "t"}
-print(units["0114"])     # t
-units["0113"] = "m/h"   # add a new pair</pre>
+            <p>A <strong>dictionary</strong> pairs a <em>key</em> with a <em>value</em>, like a real dictionary pairs a word with its meaning. It's ideal for turning short codes into full names.</p>
+            <pre>units = {"Wet well level": "m", "Outlet flow": "l/s"}
+print(units["Outlet flow"])   # l/s
+units["Battery"] = "V"        # add a new pair</pre>
+            <p>In DNP3, each point has a type: an <strong>analog input</strong> (a measured value like a level), a <strong>binary input</strong> (on/off, like pump running), a <strong>binary output</strong> (a control, like pump start) or a <strong>counter</strong>.</p>
             ${why([
               ["{ }", "curly brackets make a dictionary. (In an f-string they mean something else: a gap to fill.)"],
               [":", "inside a dictionary, the colon links each key to its value: <code>key: value</code>."],
-              ['["0114"]', "square brackets after a dictionary look up a key, just as they pick a position in a list."],
-              ['"0108"', "the codes are in quotes because they're labels, not amounts. As a number, 0108 would lose its leading 0."],
+              ['["BI"]', "square brackets after a dictionary look up a key, just as they pick a position in a list."],
             ])}
-            <p><strong>Your task:</strong> print the name for code <code>"0110"</code>, add <code>"0114"</code> with the name <code>"Hook load"</code>, then print how many items <code>names</code> has (it should be 4).</p>`,
-          starter: `names = {"0108": "Bit depth", "0110": "Hole depth", "0113": "ROP"}\n\n# 1. print the name for 0110\n# 2. add 0114: Hook load\n# 3. print how many items there are\n`,
+            <p><strong>Your task:</strong> print the name for <code>"BI"</code>, add <code>"CTR"</code> with the name <code>"Counter"</code>, then print how many types <code>types</code> has (it should be 4).</p>`,
+          starter: `types = {"AI": "Analog input", "BI": "Binary input", "BO": "Binary output"}\n\n# 1. print the name for BI\n# 2. add CTR: Counter\n# 3. print how many types there are\n`,
           hints: [
-            'print(names["0110"])',
-            'names["0114"] = "Hook load"',
-            "print(len(names))",
+            'print(types["BI"])',
+            'types["CTR"] = "Counter"',
+            "print(len(types))",
           ],
-          solution: `names = {"0108": "Bit depth", "0110": "Hole depth", "0113": "ROP"}\nprint(names["0110"])\nnames["0114"] = "Hook load"\nprint(len(names))\n`,
+          solution: `types = {"AI": "Analog input", "BI": "Binary input", "BO": "Binary output"}\nprint(types["BI"])\ntypes["CTR"] = "Counter"\nprint(len(types))\n`,
           checks: [
-            `assert "Hole depth" in lines, 'Print the name for code "0110". It should show: Hole depth'`,
-            `assert isinstance(ns.get("names"), dict) and ns["names"].get("0114") == "Hook load", 'Add the new pair with names["0114"] = "Hook load"'`,
-            `assert "4" in lines, "Finally, print len(names). It should be 4."`,
+            `assert "Binary input" in lines, 'Print the name for "BI". It should show: Binary input'`,
+            `assert isinstance(ns.get("types"), dict) and ns["types"].get("CTR") == "Counter", 'Add the new pair with types["CTR"] = "Counter"'`,
+            `assert "4" in lines, "Finally, print len(types). It should be 4."`,
           ],
         },
         {
@@ -590,105 +640,174 @@ units["0113"] = "m/h"   # add a new pair</pre>
           title: "Read readings from a file",
           concepts: ["files", "open", "with", "loops", "float"],
           difficulty: 4,
-          files: { "depths.txt": SAMPLE_DEPTHS },
+          files: { "levels.txt": SAMPLE_LEVELS },
           intro: `
-            <p>Real data lives in files. This exercise comes with a file called <code>depths.txt</code>, one reading per line:</p>
-            <pre>${SAMPLE_DEPTHS.trim()}</pre>
+            <p>Real data lives in files. This exercise comes with a file called <code>levels.txt</code>, one wet well level per line:</p>
+            ${showFile(SAMPLE_LEVELS)}
             <p>Open it and loop through its lines:</p>
-            <pre>with open("depths.txt") as f:
+            <pre>with open("levels.txt") as f:
     for line in f:
         print(line.strip())</pre>
             ${why([
               ["with … as f:", "opens the file and calls it <code>f</code> inside the block. When the block ends, Python closes the file for you."],
-              ['open("depths.txt")', "the file name is text, so it's in quotes."],
+              ['open("levels.txt")', "the file name is text, so it's in quotes."],
               [".strip()", "each line ends with an invisible new-line character. <code>.strip()</code> trims it off."],
-              ["deepest = 0", "set a starting value <em>before</em> the loop, then update it inside. That's how you keep track of the biggest so far."],
+              ["highest = 0", "set a starting value <em>before</em> the loop, then update it inside. That's how you keep track of the biggest so far."],
             ])}
-            <p><strong>Your task:</strong> read every depth from the file, turn each into a number, and print <code>Deepest: 2502.6</code> at the end. Don't type the numbers in yourself: the check swaps in a different file to make sure your code really reads it.</p>`,
-          starter: `deepest = 0\n\nwith open("depths.txt") as f:\n    for line in f:\n        depth = line.strip()\n        # if this depth is bigger than deepest, store it in deepest\n\nprint("Deepest:", deepest)\n`,
+            <p><strong>Your task:</strong> read every level from the file, turn each into a number, and print <code>Highest: 2.62</code> at the end. Don't type the numbers in yourself: the check swaps in a different file to make sure your code really reads it.</p>`,
+          starter: `highest = 0\n\nwith open("levels.txt") as f:\n    for line in f:\n        level = line.strip()\n        # if this level is bigger than highest, store it in highest\n\nprint("Highest:", highest)\n`,
           hints: [
             "Turn each line into a number with float( ).",
-            "Inside the loop: if depth > deepest:  then  deepest = depth",
-            "        depth = float(line.strip())\n        if depth > deepest:\n            deepest = depth",
+            "Inside the loop: if level > highest:  then  highest = level",
+            "        level = float(line.strip())\n        if level > highest:\n            highest = level",
           ],
-          solution: `deepest = 0\nwith open("depths.txt") as f:\n    for line in f:\n        depth = float(line.strip())\n        if depth > deepest:\n            deepest = depth\nprint("Deepest:", deepest)\n`,
+          solution: `highest = 0\nwith open("levels.txt") as f:\n    for line in f:\n        level = float(line.strip())\n        if level > highest:\n            highest = level\nprint("Highest:", highest)\n`,
           checks: [
-            `assert "Deepest: 2502.6" in lines, "The output should end with: Deepest: 2502.6"`,
-            `other = rerun(code, {"depths.txt": "1200.0\\n3100.5\\n900.25\\n"})
-assert "Deepest: 3100.5" in other, "With a different file your code didn't find the deepest reading. Make sure it reads the numbers from the file."`,
+            `assert "Highest: 2.62" in lines, "The output should end with: Highest: 2.62"`,
+            `other = rerun(code, {"levels.txt": "1.10\\n3.05\\n0.95\\n"})
+assert "Highest: 3.05" in other, "With a different file your code didn't find the highest level. Make sure it reads the numbers from the file."`,
           ],
         },
       ],
     },
     // ------------------------------------------------------------------
     {
-      id: "m06-wits",
-      title: "6. Reading WITS data",
+      id: "m06-wits-dnp3",
+      title: "6. WITS-DNP3 telemetry files",
       exercises: [
         {
-          id: "m06-e01-parse-line",
-          title: "A WITS line parser",
-          concepts: ["wits", "functions", "slicing", "float", "tuples"],
+          id: "m06-e01-parse-point",
+          title: "A point list parser",
+          concepts: ["wits", "dnp3", "functions", "split", "int", "tuples"],
           difficulty: 4,
           intro: `
-            <p>Put what you learned together: a function that takes one WITS line and returns the item code and the value.</p>
+            <p>In DNP3, every point on an outstation is known by its <strong>type</strong> and its <strong>index</strong>, a number starting at 0. So <code>AI 0</code> is the first analog input and <code>BI 2</code> the third binary input. SCADA and the RTU must agree on these, which is why point lists matter.</p>
+            <p>Write a function that turns one point list line into its parts.</p>
             <pre>def split_tag(tag):
-    return tag[:2], tag[3:]
+    parts = tag.split("-")
+    return parts[0], parts[1]
 
-area, number = split_tag("PT-101")</pre>
+site, instrument = split_tag("PS104-LT01")</pre>
             ${why([
-              ["return a, b", "a comma lets a function hand back two things at once (Python calls the pair a <em>tuple</em>)."],
-              ["area, number = …", "and a comma on the left catches both, in order."],
-              ["01082500.5", "WITS item <code>0108</code> means record 01, item 08: bit depth. The value follows straight after the 4-digit code."],
+              ["return a, b", "a comma lets a function hand back several things at once (Python calls the group a <em>tuple</em>)."],
+              ["site, instrument = …", "and commas on the left catch them, in order."],
+              ["int( )", "turns text like <code>\"2\"</code> into a whole number. Indexes are whole numbers, so use <code>int</code>, not <code>float</code>."],
             ])}
-            <p><strong>Your task:</strong> finish <code>parse_wits_line(line)</code> so it returns the 4-digit code as text and the value as a number. <code>parse_wits_line("011325.3")</code> should give <code>("0113", 25.3)</code>. Real WITS lines can end with invisible new-line characters, so strip them first.</p>`,
-          starter: `def parse_wits_line(line):\n    line = line.strip()\n    # return the code and the value\n\nprint(parse_wits_line("01082500.5"))\nprint(parse_wits_line("011325.3"))\n`,
+            <p><strong>Your task:</strong> finish <code>parse_point(line)</code> so it returns the type, the index <em>as a whole number</em>, and the name. <code>parse_point("BI,2,Mains fail,")</code> should give <code>("BI", 2, "Mains fail")</code>. Lines read from files end with invisible new-line characters, so strip first.</p>`,
+          starter: `def parse_point(line):\n    parts = line.strip().split(",")\n    # return the type, the index as a number, and the name\n\nprint(parse_point("AI,0,Wet well level,m"))\nprint(parse_point("BI,2,Mains fail,"))\n`,
           hints: [
-            "The code is line[:4] and the value is line[4:].",
-            "The value needs float( ) around it.",
-            "    return line[:4], float(line[4:])",
+            "The type is parts[0], the index parts[1] and the name parts[2].",
+            "The index needs int( ) around it.",
+            "    return parts[0], int(parts[1]), parts[2]",
           ],
-          solution: `def parse_wits_line(line):\n    line = line.strip()\n    return line[:4], float(line[4:])\n\nprint(parse_wits_line("01082500.5"))\nprint(parse_wits_line("011325.3"))\n`,
+          solution: `def parse_point(line):\n    parts = line.strip().split(",")\n    return parts[0], int(parts[1]), parts[2]\n\nprint(parse_point("AI,0,Wet well level,m"))\nprint(parse_point("BI,2,Mains fail,"))\n`,
           checks: [
-            `assert callable(ns.get("parse_wits_line")), "Keep the function called parse_wits_line."`,
-            `got = ns["parse_wits_line"]("011325.3")
-assert got is not None, "parse_wits_line gives back nothing. Add a return line."
-assert tuple(got) == ("0113", 25.3), f'parse_wits_line("011325.3") gave {got!r}, but it should be ("0113", 25.3).'`,
-            `got = ns["parse_wits_line"]("0114182.4\\r\\n")
-assert tuple(got) == ("0114", 182.4), "It doesn't work when the line ends with new-line characters. Strip the line first."`,
+            `assert callable(ns.get("parse_point")), "Keep the function called parse_point."`,
+            `got = ns["parse_point"]("BI,2,Mains fail,")
+assert got is not None, "parse_point gives back nothing. Add a return line."
+assert tuple(got) == ("BI", 2, "Mains fail"), f'parse_point("BI,2,Mains fail,") gave {got!r}, but it should be ("BI", 2, "Mains fail"). Is the index a whole number?'`,
+            `got = ns["parse_point"]("AI,1,Outlet flow,l/s\\r\\n")
+assert tuple(got) == ("AI", 1, "Outlet flow"), "It doesn't work when the line ends with new-line characters. Strip the line first."`,
           ],
         },
         {
-          id: "m06-e02-read-record",
-          title: "Read a whole WITS record",
-          concepts: ["wits", "files", "dictionaries", "loops", "if"],
-          difficulty: 5,
-          files: { "wits_record.txt": SAMPLE_WITS },
+          id: "m06-e02-count-points",
+          title: "Count points by type",
+          concepts: ["wits", "dnp3", "files", "csv", "dictionaries", "loops"],
+          difficulty: 4,
+          files: { "points.csv": SAMPLE_POINTS },
           intro: `
-            <p>A WITS Level 0 record starts with <code>&amp;&amp;</code>, ends with <code>!!</code>, and has one item per line in between. Here's <code>wits_record.txt</code>:</p>
-            <pre>${SAMPLE_WITS.trim().replace(/&/g, "&amp;")}</pre>
-            <p>0108 bit depth · 0110 hole depth · 0113 rate of penetration · 0114 hook load</p>
+            <p>Here's <code>points.csv</code>, a small outstation point list. The first line is a <strong>header</strong> naming the columns.</p>
+            ${showFile(SAMPLE_POINTS)}
+            ${PRACTICE_NOTE}
             ${why([
-              ["readings = {}", "empty curly brackets make an empty dictionary, ready to fill in the loop."],
-              ['if line in ("&amp;&amp;", "!!"):', "<code>in</code> checks whether a value is one of a group. The round brackets here hold the group."],
-              ["continue", "skips the rest of the loop for this line and moves on to the next one."],
-              ['readings[code] = value', "stores each value under its WITS code, so <code>readings[\"0108\"]</code> gives the bit depth."],
+              ["next(f)", "reads one line from the file and moves on. Calling it once before the loop skips the header."],
+              ["counts = {}", "empty curly brackets make an empty dictionary, ready to fill in the loop."],
+              ["counts.get(t, 0)", "looks up <code>t</code>, but gives <code>0</code> if it isn't there yet. Without it, the first lookup of each type would be an error."],
+              ["counts[t] = … + 1", "add one to that type's count and store it back."],
             ])}
-            <p><strong>Your task:</strong> read the file into the dictionary <code>readings</code> (codes as text, values as numbers), skipping the start and end lines. Then print <code>Bit depth: 2500.5</code> and <code>ROP: 25.3</code></p>`,
-          starter: `readings = {}\n\nwith open("wits_record.txt") as f:\n    for line in f:\n        line = line.strip()\n        if line in ("&&", "!!"):\n            continue\n        # split the line into code and value, and store it in readings\n\nprint("Bit depth:", readings["0108"])\nprint("ROP:", readings["0113"])\n`,
+            <p><strong>Your task:</strong> count how many points of each type there are, and print one line per type, like <code>AI: 3</code>. You should get <code>AI: 3</code>, <code>BI: 3</code>, <code>BO: 1</code> and <code>CTR: 1</code>.</p>`,
+          starter: `counts = {}\n\nwith open("points.csv") as f:\n    next(f)  # skip the header line\n    for line in f:\n        point_type = line.split(",")[0]\n        # add 1 to counts for this point_type\n\nfor point_type in counts:\n    print(f"{point_type}: {counts[point_type]}")\n`,
           hints: [
-            "Use the same slices as your parser: line[:4] and line[4:].",
-            "code = line[:4]\nvalue = float(line[4:])",
-            "        readings[line[:4]] = float(line[4:])",
+            "Each time round, the count for point_type goes up by 1.",
+            "Use counts.get(point_type, 0) to get the count so far (0 if it's new).",
+            "        counts[point_type] = counts.get(point_type, 0) + 1",
           ],
-          solution: `readings = {}\nwith open("wits_record.txt") as f:\n    for line in f:\n        line = line.strip()\n        if line in ("&&", "!!"):\n            continue\n        readings[line[:4]] = float(line[4:])\n\nprint("Bit depth:", readings["0108"])\nprint("ROP:", readings["0113"])\n`,
+          solution: `counts = {}\nwith open("points.csv") as f:\n    next(f)\n    for line in f:\n        point_type = line.split(",")[0]\n        counts[point_type] = counts.get(point_type, 0) + 1\n\nfor point_type in counts:\n    print(f"{point_type}: {counts[point_type]}")\n`,
           checks: [
-            `assert isinstance(ns.get("readings"), dict) and len(ns["readings"]) > 0, "readings is still empty. Store each line's value in it inside the loop."`,
-            `want = {"0108": 2500.5, "0110": 2510.0, "0113": 25.3, "0114": 182.4}
-assert ns["readings"] == want, f"readings should be {want}, but it's {ns['readings']!r}. Codes are text; values are numbers."`,
-            `assert "Bit depth: 2500.5" in lines and "ROP: 25.3" in lines, "Print the bit depth and ROP like this: Bit depth: 2500.5 and ROP: 25.3"`,
-            `other = rerun(code, {"wits_record.txt": "&&\\n01083001.0\\n011312.5\\n!!\\n"})
-assert "Bit depth: 3001.0" in other and "ROP: 12.5" in other, "With a different record your code didn't print the new values. Make sure it reads everything from the file."`,
+            `assert isinstance(ns.get("counts"), dict) and ns["counts"], "counts is still empty. Add 1 for each line inside the loop."`,
+            `assert ns["counts"] == {"AI": 3, "BI": 3, "BO": 1, "CTR": 1}, f"counts is {ns['counts']!r}. It should be AI 3, BI 3, BO 1, CTR 1. Did you skip the header line?"`,
+            `assert all(x in lines for x in ["AI: 3", "BI: 3", "BO: 1", "CTR: 1"]), "Print one line per type, like: AI: 3"`,
+            `other = rerun(code, {"points.csv": "type,index,name,units\\nAI,0,Level,m\\nBO,0,Start,\\nBO,1,Stop,\\n"})
+assert "AI: 1" in other and "BO: 2" in other, "With a different point list your code didn't count correctly. Make sure it reads the file."`,
+          ],
+        },
+        {
+          id: "m06-e03-device-profile",
+          title: "Read a device profile (XML)",
+          concepts: ["wits", "xml", "files", "loops", "modules"],
+          difficulty: 5,
+          files: { "profile.xml": SAMPLE_PROFILE },
+          intro: `
+            <p>Each WITS device has a <strong>device profile</strong>: an XML file describing the device and its points, which SCADA can import. Real profiles are much bigger. Here's a cut-down practice one, <code>profile.xml</code>:</p>
+            ${showFile(SAMPLE_PROFILE)}
+            ${PRACTICE_NOTE}
+            <p>Python comes with a <strong>module</strong> for reading XML, called ElementTree.</p>
+            <pre>import xml.etree.ElementTree as ET
+root = ET.parse("profile.xml").getroot()
+device = root.find("device")
+print(device.get("name"))        # Practice RTU</pre>
+            ${why([
+              ["import … as ET", "loads extra tools that come with Python, and gives them a short nickname, <code>ET</code>, so you don't have to type the long name."],
+              ["&lt;point … /&gt;", "in XML, things in angle brackets are <em>elements</em>. <code>name=\"…\"</code> inside one is an <em>attribute</em>."],
+              ['.find("device")', "finds the first element with that name. <code>.findall(\"analogInputs/point\")</code> finds every <code>point</code> inside <code>analogInputs</code>; the slash means \"inside\"."],
+              ['.get("firmware")', "reads an attribute's value. It always comes back as text."],
+            ])}
+            <p><strong>Your task:</strong> print <code>Firmware: 2.4.1</code>, then one line per analog input like <code>AI0 Wet well level (m)</code>.</p>`,
+          starter: `import xml.etree.ElementTree as ET\n\nroot = ET.parse("profile.xml").getroot()\ndevice = root.find("device")\n# 1. print the firmware\n\n# 2. loop through root.findall("analogInputs/point") and print each one\n`,
+          hints: [
+            'print("Firmware:", device.get("firmware"))',
+            'for point in root.findall("analogInputs/point"):',
+            '    print(f"AI{point.get(\'index\')} {point.get(\'name\')} ({point.get(\'units\')})")',
+          ],
+          solution: `import xml.etree.ElementTree as ET\n\nroot = ET.parse("profile.xml").getroot()\ndevice = root.find("device")\nprint("Firmware:", device.get("firmware"))\nfor point in root.findall("analogInputs/point"):\n    print(f"AI{point.get('index')} {point.get('name')} ({point.get('units')})")\n`,
+          checks: [
+            `assert "Firmware: 2.4.1" in lines, "First print the firmware: Firmware: 2.4.1"`,
+            `assert "AI0 Wet well level (m)" in lines and "AI1 Outlet flow (l/s)" in lines, "Print each analog input like: AI0 Wet well level (m)"`,
+            `assert not any("Pump 1 running" in l for l in lines), "Only the analog inputs should be listed, not the binary inputs."`,
+            `other = rerun(code, {"profile.xml": ${JSON.stringify(OTHER_PROFILE)}})
+assert "Firmware: 3.0.0" in other and "AI2 Inlet flow (l/s)" in other, "With a different profile your code didn't print the new details. Make sure it reads everything from the file."`,
+          ],
+        },
+        {
+          id: "m06-e04-event-log",
+          title: "Find lost comms in an event log",
+          concepts: ["wits", "dnp3", "files", "csv", "lists", "if"],
+          difficulty: 5,
+          files: { "events.csv": SAMPLE_EVENTS },
+          intro: `
+            <p>DNP3 points carry <strong>quality flags</strong> alongside their values. <code>ONLINE</code> means the value is good; <code>COMM_LOST</code> means the link to the device was lost, so the value can't be trusted. Here's a practice event log, <code>events.csv</code>:</p>
+            ${showFile(SAMPLE_EVENTS)}
+            ${PRACTICE_NOTE}
+            ${why([
+              ["lost = []", "empty square brackets make an empty list, ready to collect results."],
+              [".append(x)", "adds <code>x</code> to the end of a list."],
+              ["time, point, value, flag = …", "when you know a line has exactly 4 parts, you can catch them all at once with 4 names and commas."],
+              ['", ".join(lost)', "glues a list of text together into one string, with <code>\", \"</code> between each item."],
+            ])}
+            <p><strong>Your task:</strong> collect the point of every <code>COMM_LOST</code> event in the list <code>lost</code>, then print <code>Comms lost: AI1, BI0</code> and <code>Total: 2</code>.</p>`,
+          starter: `lost = []\n\nwith open("events.csv") as f:\n    next(f)  # skip the header\n    for line in f:\n        time, point, value, flag = line.strip().split(",")\n        # if the flag is COMM_LOST, add the point to lost\n\nprint("Comms lost:", ", ".join(lost))\nprint("Total:", len(lost))\n`,
+          hints: [
+            'Compare the flag with == : if flag == "COMM_LOST":',
+            "Inside the if, use lost.append(point)",
+            '        if flag == "COMM_LOST":\n            lost.append(point)',
+          ],
+          solution: `lost = []\nwith open("events.csv") as f:\n    next(f)\n    for line in f:\n        time, point, value, flag = line.strip().split(",")\n        if flag == "COMM_LOST":\n            lost.append(point)\n\nprint("Comms lost:", ", ".join(lost))\nprint("Total:", len(lost))\n`,
+          checks: [
+            `assert ns.get("lost") == ["AI1", "BI0"], f"lost is {ns.get('lost')!r}, but it should be ['AI1', 'BI0']."`,
+            `assert "Comms lost: AI1, BI0" in lines and "Total: 2" in lines, "Print: Comms lost: AI1, BI0 and then Total: 2"`,
+            `other = rerun(code, {"events.csv": "time,point,value,flag\\n2026-12-02 01:00:00,AI2,12.1,COMM_LOST\\n2026-12-02 01:05:00,AI2,12.4,ONLINE\\n"})
+assert "Comms lost: AI2" in other and "Total: 1" in other, "With a different log your code didn't find the right events. Make sure it reads the file."`,
           ],
         },
       ],

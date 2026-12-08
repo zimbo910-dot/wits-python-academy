@@ -1,8 +1,12 @@
 # WITS Python Academy
 
-Learn Python step by step, from the very basics up to reading **WITS** (Wellsite
-Information Transfer Specification) drilling data and telemetry configurations,
-and later Modbus/PLC-style work.
+Learn Python step by step, from the very basics up to working with
+water-industry **WITS** (Water Industry Telemetry Standard, WITS-DNP3) telemetry
+files: point lists, device profiles and event logs from SCADA systems and
+outstations such as the Brodersen RTU32M. Later: Modbus/PLC-style work.
+
+All practice data in the course (sites, point lists, profiles, logs) is made up
+and simplified. It is not official WITS, utility or vendor material.
 
 - **Works offline.** After the first visit the whole app, including Python
   itself, is saved on your device. It keeps working with no signal.

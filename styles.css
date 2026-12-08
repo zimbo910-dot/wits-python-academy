@@ -164,3 +164,4 @@ code { background: rgba(127,127,127,.15); padding: 0 .25em; border-radius: 4px; 
 .why ul { margin: .3rem 0 0; padding-left: 1.1rem; }
 .why li { margin: .3rem 0; }
 .why code { white-space: nowrap; font-weight: 600; }
+@media (max-width: 600px) { .intro pre { font-size: 13px; } }
